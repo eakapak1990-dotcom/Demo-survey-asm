@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เดโม Survey service</title>
+<meta name="claude:search" content="เดโมแบบคลิกได้ของฟีเจอร์ Survey service ในระบบจัดการงานแอร์: สร้างใบสำรวจ ตอบเช็กลิสต์ปกติ/ไม่ปกติ/ไม่มีอุปกรณ์ ยืนยันผล แล้วจึงแนบรูป และดูรายงาน 2 ฉบับ (ผลสำรวจ และภาพถ่าย) ใช้ข้อมูลตัวอย่าง ธีมเขียวพาสเทล เทียบได้กับแบบฟอร์มสำรวจพื้นที่สาขา">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* layout idea: app shell (sidebar + wizard) with four demo steps; paper-like report sheets */
+:root{--bg:#f1f5f2;--surface:#fff;--ink:#1c2a24;--muted:#5a6b62;--line:#d8e2dc;--brand:#047857;--brand-ink:#fff;--brand-soft:#d9f0e5;--ok:#047857;--ok-soft:#d9f0e5;--bad:#b45309;--bad-soft:#fdebd0;--na:#475569;--na-soft:#e5eaee;--focus:#0f766e;--ui:'Prompt','Noto Sans Thai',system-ui,sans-serif;--doc:'Sarabun','TH Sarabun New',system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a15;--surface:#17241d;--ink:#e6f0ea;--muted:#9db2a6;--line:#2a3d33;--brand:#34d399;--brand-ink:#06281b;--brand-soft:#17382a;--ok:#4ade80;--ok-soft:#173a26;--bad:#fbbf24;--bad-soft:#40300f;--na:#a9b8c4;--na-soft:#26323b;--focus:#5eead4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a15;--surface:#17241d;--ink:#e6f0ea;--muted:#9db2a6;--line:#2a3d33;--brand:#34d399;--brand-ink:#06281b;--brand-soft:#17382a;--ok:#4ade80;--ok-soft:#173a26;--bad:#fbbf24;--bad-soft:#40300f;--na:#a9b8c4;--na-soft:#26323b;--focus:#5eead4;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:15px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.demobar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--brand);color:var(--brand-ink)}
+.demobar b{font-weight:600}.demobar small{opacity:.9}
+.demobar label{display:flex;gap:8px;align-items:center;font-size:13px}
+.demobar select{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 52px)}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:18px 14px}
+.brand{display:flex;gap:10px;align-items:center;margin-bottom:18px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);display:grid;place-items:center;color:var(--brand);flex:none}
+.brand small{display:block;font-size:10px;letter-spacing:.12em;color:var(--muted)}.brand b{font-weight:600;letter-spacing:.02em}
+.grp{margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.nav{display:block;padding:7px 10px;border-radius:8px;color:var(--ink);font-size:14px}
+.nav.cur{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.tag{font-size:10px;background:var(--brand);color:var(--brand-ink);border-radius:6px;padding:1px 6px;margin-left:6px}
+main{padding:20px 20px 120px;max-width:1040px;width:100%}
+.role-note{font-size:13px;color:var(--muted);margin:0 0 14px}
+.stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.stepper button{width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;min-height:56px}
+.stepper .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--na-soft);color:var(--na);font-weight:600;flex:none}
+.stepper .t{font-size:13px;line-height:1.3}.stepper .t small{display:block;color:var(--muted);font-size:11px}
+.stepper .cur{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+.stepper .cur .n{background:var(--brand);color:var(--brand-ink)}
+.stepper .done .n{background:var(--ok-soft);color:var(--ok)}
+.stepper button:disabled{opacity:.55;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:18px;font-weight:600;margin-bottom:4px}.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}.f.full{grid-column:1/-1}
+.f label{font-size:13px;color:var(--muted)}
+.f input,.f select,.f textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px;min-width:0;width:100%}
+.f input[readonly],.f input:disabled,.f select:disabled{opacity:.75}
+.fixed{display:inline-block;font-size:11px;background:var(--na-soft);color:var(--na);border-radius:6px;padding:1px 7px;margin-left:6px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 16px;min-height:44px}
+.btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:500}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:500}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.na{background:var(--na-soft);color:var(--na)}
+.banner{border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px;background:var(--brand-soft);color:var(--ink);border:1px solid var(--line)}
+.banner.warn{background:var(--bad-soft)}
+details.note{margin-top:14px;font-size:13px;color:var(--muted)}details.note summary{cursor:pointer;color:var(--brand);font-weight:500}
+details.note ul{margin:8px 0 0;padding-left:20px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;z-index:30}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.side{display:none}main{padding:14px 16px 120px}.stepper{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}}
+.brcard{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 16px}
+.brcard .f select,.brcard .f input{border-radius:12px;padding:12px 14px;background:var(--surface)}
+.sr{position:relative}.sr svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted)}.sr input{padding-left:44px!important}
+.btn.dark{width:100%;display:flex;gap:10px;align-items:center;justify-content:center;background:#111a2e;color:#fff;border:1px solid #111a2e;border-radius:14px;padding:14px;margin-top:14px;font-weight:500}
+.btn.dark svg{color:#34d399}.btn.dark:disabled{opacity:.5}
+</style>
+
+<header class="demobar">
+  <div><b>เดโม: งานสำรวจ (Survey service)</b> <small>ตัวอย่างแนวทางสำหรับขอความเห็น ยังไม่ใช่ระบบจริง ข้อมูลทั้งหมดเป็นตัวอย่าง</small></div>
+  <label for="role">มุมมองผู้ใช้
+    <select id="role"><option value="admin">admin</option><option value="employee" selected>employee (พนักงาน)</option><option value="client">client (ลูกค้า ดูอย่างเดียว)</option></select>
+  </label>
+</header>
+
+<div class="shell">
+  <aside class="side" aria-label="เมนูตัวอย่าง">
+    <div class="brand"><div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18z"/></svg></div><div><small>HVAC PLATFORM</small><b>AIR SOLUTION</b></div></div>
+    <div class="grp">งานล้างแอร์</div><span class="nav">สร้างใบงานล้างแอร์</span><span class="nav">ประวัติการทำงาน</span>
+    <div class="grp">งานซ่อมบำรุง</div><span class="nav">สร้างใบงานซ่อมบำรุง</span><span class="nav">ประวัติการทำงาน</span>
+    <div class="grp">งานสำรวจ<span class="tag">ใหม่</span></div><span class="nav cur">สร้างใบสำรวจ</span><span class="nav">ประวัติการสำรวจ</span>
+  </aside>
+  <main>
+    <p class="role-note" id="roleNote"></p>
+    <ol class="stepper" id="stepper"></ol>
+    <div id="app"></div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<style>
+.zone{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:0 0 10px;overflow:hidden}
+.zone>button{width:100%;display:flex;gap:10px;align-items:center;justify-content:space-between;text-align:left;background:transparent;border:0;padding:12px 16px;min-height:52px}
+.zone>button b{font-weight:600}.zone .cnt{font-size:12px;color:var(--muted);white-space:nowrap}
+.zone .body{border-top:1px solid var(--line);padding:4px 16px 12px}
+.cat{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:14px 0 6px}
+.cat h3{font-size:14px;font-weight:600;color:var(--brand)}
+.cat button{font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 10px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:9px 0;border-top:1px dashed var(--line)}
+.it.miss{background:linear-gradient(90deg,var(--bad-soft),transparent 40%)}
+.it .tx{font-size:14px;min-width:0;overflow-wrap:anywhere}.it .tx small{display:block;color:var(--muted);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:8px 12px;min-height:40px;font-size:13px;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button.on.ok{background:var(--ok-soft);color:var(--ok);font-weight:600}
+.seg button.on.bad{background:var(--bad-soft);color:var(--bad);font-weight:600}
+.seg button.on.na{background:var(--na-soft);color:var(--na);font-weight:600}
+.cm{grid-column:1/-1}.cm input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px}
+.cm.need input{border-color:var(--bad)}
+.cm .hint{font-size:12px;color:var(--bad);margin-top:3px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px;z-index:20}
+.bar .in{max-width:1040px;margin:0 auto 0 auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+@media (min-width:901px){.bar{left:240px}}
+.track{height:8px;border-radius:999px;background:var(--na-soft);overflow:hidden;min-width:140px;flex:1}
+.track i{display:block;height:100%;background:var(--brand);width:0}
+.sum{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.miss-txt{font-size:12px;color:var(--bad)}
+.slotgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.slot{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.slot .ph{aspect-ratio:4/3;border-radius:8px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:12px;overflow:hidden;background:var(--surface)}
+.slot .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.slot .nm{font-size:13px;overflow-wrap:anywhere}.slot .nm small{color:var(--bad);display:block}
+.slot label.btn{text-align:center;font-size:13px;padding:6px 10px;min-height:38px;display:flex;align-items:center;justify-content:center}
+.zt{font-size:14px;font-weight:600;margin:16px 0 8px}
+</style>
+
+<style>
+.tabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 16px;min-height:42px}
+.tabs button.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#e9efeb;padding:14px}
+.sheet{background:#fff;color:#111;width:760px;max-width:none;margin:0 auto;padding:26px 28px;font-family:var(--doc);font-size:14px;line-height:1.4;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.rh{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;border-bottom:2px solid #047857;padding-bottom:10px;margin-bottom:10px}
+.rh .l{display:flex;gap:8px;align-items:center}.rh .lg{width:34px;height:34px;border-radius:8px;background:#d9f0e5;color:#047857;display:grid;place-items:center}
+.rh .l b{font-size:15px;display:block;line-height:1.1}.rh .l small{font-size:11px;color:#444}
+.rh .c{text-align:center;font-weight:700;font-size:17px}
+.rh .r{text-align:right;font-size:12px}.rh .r b{display:block;font-size:15px}
+.info{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 16px;margin-bottom:10px;font-size:13px}
+.info span{color:#555}
+.sheet table{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:13px}
+.sheet th,.sheet td{border:1px solid #888;padding:3px 6px;vertical-align:top}
+.sheet th{background:#eef3f0;font-weight:700}.sheet td.c{text-align:center;width:50px}
+.sheet tr.cg td{background:#f6f8f7;font-weight:700}
+.sheet .zh{font-weight:700;margin:10px 0 2px}
+.sheet .pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.sheet .pg figure{margin:0;border:1px solid #bbb;padding:4px;font-size:12px}
+.sheet .pg img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.sheet .empty{aspect-ratio:4/3;display:grid;place-items:center;background:#f2f2f2;color:#888;font-size:12px}
+.sheet .sm{font-size:13px;margin-top:6px}
+</style>
+
+<script>
+(function(){
+'use strict';
+var REGIONS=['ภาคกลาง','ภาคเหนือ','ภาคตะวันออกเฉียงเหนือ','ภาคตะวันออก','ภาคตะวันตก','ภาคใต้'];
+var BRANCH_LIST=[
+ {a:'AF0101',n:'สาขาตัวอย่าง นครปฐม 1',r:'ภาคกลาง',p:'นครปฐม',d:'123 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.นครปฐม 73000'},
+ {a:'AF0102',n:'สาขาตัวอย่าง นครปฐม 2',r:'ภาคกลาง',p:'นครปฐม',d:'45 ถ.ตัวอย่าง ต.ตัวอย่าง อ.กำแพงแสน จ.นครปฐม 73140'},
+ {a:'AF0103',n:'สาขาตัวอย่าง อยุธยา 1',r:'ภาคกลาง',p:'พระนครศรีอยุธยา',d:'9 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.พระนครศรีอยุธยา 13000'},
+ {a:'AF0201',n:'สาขาตัวอย่าง เชียงใหม่ 1',r:'ภาคเหนือ',p:'เชียงใหม่',d:'88 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.เชียงใหม่ 50000'},
+ {a:'AF0202',n:'สาขาตัวอย่าง เชียงราย 1',r:'ภาคเหนือ',p:'เชียงราย',d:'21 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.เชียงราย 57000'},
+ {a:'AF0301',n:'สาขาตัวอย่าง ขอนแก่น 1',r:'ภาคตะวันออกเฉียงเหนือ',p:'ขอนแก่น',d:'7 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.ขอนแก่น 40000'},
+ {a:'AF0302',n:'สาขาตัวอย่าง โคราช 1',r:'ภาคตะวันออกเฉียงเหนือ',p:'นครราชสีมา',d:'55 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.นครราชสีมา 30000'},
+ {a:'AF0303',n:'สาขาตัวอย่าง อุดรธานี 1',r:'ภาคตะวันออกเฉียงเหนือ',p:'อุดรธานี',d:'12 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.อุดรธานี 41000'},
+ {a:'AF0401',n:'สาขาตัวอย่าง ชลบุรี 1',r:'ภาคตะวันออก',p:'ชลบุรี',d:'300 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.ชลบุรี 20000'},
+ {a:'AF0402',n:'สาขาตัวอย่าง ระยอง 1',r:'ภาคตะวันออก',p:'ระยอง',d:'18 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.ระยอง 21000'},
+ {a:'AF0501',n:'สาขาตัวอย่าง ราชบุรี 1',r:'ภาคตะวันตก',p:'ราชบุรี',d:'64 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.ราชบุรี 70000'},
+ {a:'AF0601',n:'สาขาตัวอย่าง สงขลา 1',r:'ภาคใต้',p:'สงขลา',d:'91 ถ.ตัวอย่าง ต.ตัวอย่าง อ.หาดใหญ่ จ.สงขลา 90110'},
+ {a:'AF0602',n:'สาขาตัวอย่าง สุราษฎร์ธานี 1',r:'ภาคใต้',p:'สุราษฎร์ธานี',d:'33 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.สุราษฎร์ธานี 84000'},
+ {a:'AF0603',n:'สาขาตัวอย่าง ภูเก็ต 1',r:'ภาคใต้',p:'ภูเก็ต',d:'5 ถ.ตัวอย่าง ต.ตัวอย่าง อ.เมือง จ.ภูเก็ต 83000'}];
+var COMPANY='บริษัท แอร์ โซลูชั่น แมนเนจเม้นท์ จำกัด (สำนักงานใหญ่)';
+function brById(a){return BRANCH_LIST.filter(function(b){return b.a===a})[0]}
+function brFiltered(){var q=(S.q||'').trim().toLowerCase();return BRANCH_LIST.filter(function(b){return(!S.reg||b.r===S.reg)&&(!S.prov||b.p===S.prov)&&(!q||b.a.toLowerCase().indexOf(q)>-1||b.n.toLowerCase().indexOf(q)>-1)})}
+function brLabel(){var b=brById(S.br);return b?b.a+' · '+b.n:''}
+function fd(iso){var x=String(iso||'').split('-');return x.length===3?x[2]+'/'+x[1]+'/'+x[0]:'-'}
+var FLOOR_CATS=[{n:'ตรวจสอบสภาพอาคารและพื้นที่',i:[
+ 'ภายในพื้นที่ไม่พบแนวรั่วซึมของน้ำ (ระบุจุดรั่วซึมของน้ำหรืออื่นๆ)',
+ 'ตรวจสอบพื้นที่โดยรอบไม่พบสิ่งสกปรกหรือขยะต่างๆ',
+ 'ตรวจสอบพื้นที่โดยรอบไม่พบจุดชำรุด แตก ร้าว หรือยุบตัวของพื้น ฝ้า ผนังอาคาร (หากพบโปรดระบุจุดที่ชำรุด)',
+ 'ตรวจสอบพื้นที่ระเบียงไม่พบสิ่งสกปรก มูลสัตว์ และการระบายท่อน้ำต้องไม่อุดตัน',
+ 'ตรวจสอบประตู หน้าต่าง สามารถเปิด-ปิด และล็อกได้ปกติ ไม่พบจุดชำรุด',
+ 'ตรวจสอบห้องน้ำภายในชั้นไม่พบแนวรั่วซึมของน้ำจากอุปกรณ์และพื้นที่โดยรอบ']}];
+var FIXED_TOP=[
+ {id:'out',n:'ด้านนอกสาขา',c:[{n:'ป้ายสาขาและสื่อภายนอก (ต้องไม่ชำรุด ฉีกขาด สีซีด ตามเงื่อนไขในวงเล็บ)',i:[
+  'Blade sign (สลิงหย่อน, ขาด, ซีด)','Billboard (ขาด, ซีด)','Fascia (ขาด, ซีด)','Highway (ไฟไม่ติด หากมีไฟ, ซีด)',
+  'Pylon sign (ป้ายขาด, โครงป้ายผุพัง, ตั้งไม่ได้)','ป้ายธงทะเล (ขาด, ซีด)','ป้ายตั้งพื้นพลาสติก (Standee) (ขาด, ซีด, ตั้งไม่ได้)',
+  'ป้ายตั้งพื้นเหล็ก (A-sign) (ถ้ามี) (ขาด, ซีด, ตั้งไม่ได้)','สติ๊กเกอร์ประตูกระจก (ซีดจนมองไม่เห็นสื่อ)','ป้ายแขวน (Banner) (เชือกเปื่อย, ป้ายขาด+ซีด)']}]},
+ {id:'f1',n:'โถงทำการชั้น 1 และพื้นที่ด้านหลัง',c:[
+  {n:'ตรวจสอบสภาพของอุปกรณ์ตามรายการ',i:['ป้ายสิทธิลูกค้า ต้องไม่มีอาการชำรุด ฉีกขาด สีซีด','แอร์ในโถงทำการใช้งานได้ตามปกติ รวมถึงการทำงานของรีโมทหรือเทอร์โมสตัท','ประตูบานเปิดเข้าด้านหลังและด้านออกด้านนอก เปิด-ปิด และล็อกได้ปกติ','อุปกรณ์ความปลอดภัย ถังดับเพลิง มีการตรวจสอบเป็นปัจจุบัน','อุปกรณ์ความปลอดภัย ไฟฉุกเฉิน มีการตรวจสอบเป็นปัจจุบัน','ตู้ควบคุมไฟ Timer switch ทำงานเป็นปกติ ไม่มีจุดบ่งชี้ถึงการชำรุด']},
+  {n:'ตรวจสอบอุปกรณ์ หมวดเฟอร์นิเจอร์ ตู้นิรภัย',i:['โต๊ะพนักงาน โครงสร้างแข็งแรง ไม่แตก หัก','ลิ้นชักส่วนตัว เปิด-ปิด และล็อกได้','เก้าอี้พนักงาน แข็งแรง ไม่โยก ไม่หัก','ตู้เอกสารเหล็ก 4 ชั้น เปิด-ปิดได้','ตู้นิรภัย ไม่อยู่ในที่อับชื้นหรือมีน้ำรั่วซึม ภายนอกไม่มีสนิม']},
+  {n:'ตรวจสอบอุปกรณ์ หมวดเครื่องใช้ไฟฟ้า',i:['ตู้น้ำดื่ม ทำความเย็นได้ปกติ น้ำไม่รั่วซึม','ตู้เย็น ทำความเย็นได้ปกติ ขอบยางประตูไม่เสื่อมสภาพ','กาน้ำร้อน ทำงานปกติ น้ำร้อน','ไมโครเวฟ เปิดติด ใช้งานได้','พัดลม เปิดติด ใช้งานได้','รางปลั๊กไฟ ไม่มีรอยไหม้ แตก หรือชำรุด']},
+  {n:'ตรวจสอบอุปกรณ์ หมวดอุปกรณ์อื่นๆ',i:['โทรศัพท์มือถือ พร้อมใช้งาน หน้าจอไม่แตก ชำรุด','IPAD พร้อมใช้งาน หน้าจอไม่แตก ชำรุด','Adapter + สายชาร์จ ชาร์จเข้า ใช้งานได้','เครื่องอ่านบัตรประชาชน เชื่อมต่อ และอ่านบัตรได้']},
+  {n:'ตรวจสอบซากทรัพย์สินเก่า / ชุดสัญญาเก่า',i:['มีโต๊ะ ตู้ เก้าอี้เก่า ไม่ใช้งานวางทิ้งไว้หรือไม่ (หากมี ถ่ายรูปเพื่อให้ทีมติดตามแนะนำการขายซาก)','มีชุดสัญญา Version ที่ไม่ใช้แล้วหรือไม่ (หากมี ถ่ายรูปเพื่อให้ทีมติดตามแนะนำการทำลาย)']}]},
+ {id:'wc',n:'ระบบสุขาภิบาลและห้องน้ำชั้น 1',c:[
+  {n:'ตรวจสอบสภาพการใช้งานของอุปกรณ์',i:['ซิงค์ล้างจาน ก๊อกน้ำเปิด-ปิดได้ปกติ ท่อระบายไม่มีอาการรั่วหรืออุดตัน','ปั๊มน้ำอัตโนมัติทำงานเป็นปกติ ไม่มีอาการบ่งชี้การชำรุดหรือน้ำรั่วซึมจากท่อส่งน้ำ','ถังเก็บน้ำ ฐานที่ตั้งไม่เอียง ไม่พบน้ำรั่วซึมจากตัวถัง']},
+  {n:'ภายในห้องน้ำ',i:['พื้นห้องน้ำกระเบื้องไม่มีรอยแตกหรือน้ำรั่วซึม','ผนังห้องน้ำไม่มีรอยแตกร้าวและไม่พบแนวรั่วซึมของน้ำ','ฝ้าภายในห้องน้ำอยู่ในสภาพดี ไม่ชำรุดหรือพบแนวน้ำรั่ว','อ่างล้างหน้า ท่อระบาย ก๊อกน้ำ ใช้งานได้ปกติ ไม่พบการรั่วซึม']}]},
+ {id:'mz',n:'พื้นที่ชั้นลอย',c:FLOOR_CATS.map(function(c){return{n:c.n,i:c.i}})}
+];
+var ROOF={id:'roof',n:'พื้นที่ดาดฟ้า',c:[{n:'ตรวจสอบพื้นที่โดยรอบและโครงสร้างป้าย',i:['ตรวจสอบความสะอาดของพื้นที่โดยรอบไม่พบขยะหรือมูลสัตว์','ตรวจสอบพื้นที่ดาดฟ้าไม่พบจุดชำรุด แตก ร้าว','ไม่พบแนวรั่วซึมของน้ำจากพื้นดาดฟ้าลงไปยังชั้นล่าง','ตรวจสอบจุดยึดน็อตยึดโครงป้ายกับอาคาร ไม่พบอาการชำรุด เป็นสนิม หรือหลุดหาย','ประตูดาดฟ้าไม่ชำรุด ใช้งานได้ตามปกติ','ท่อระบายน้ำไม่อุดตันด้วยมูลสัตว์หรือเศษขยะ','ไม่พบวัชพืช/ต้นไม้ขึ้นในพื้นที่อาคาร']}]};
+var ZONE_PHOTOS={out:['ป้ายสาขาด้านหน้า','ภาพรวมหน้าร้าน'],f1:['ภาพรวมโถงทำการ','พื้นที่ด้านหลัง'],wc:['ภาพห้องน้ำ'],mz:['ภาพรวมชั้นลอย'],roof:['ภาพรวมดาดฟ้า']};
+function localISO(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+var S={step:1,role:'employee',br:'',reg:'',prov:'',q:'',pick:'',coord:'',phone:'',email:'',date:localISO(),created:false,docNo:'',ans:{},confirmed:false,photos:{},rep:1,open:{out:true}};
+
+function zones(){var z=FIXED_TOP.slice();for(var n=2;n<=6;n++){z.push({id:'fl'+n,n:'พื้นที่ชั้น '+n,c:FLOOR_CATS.map(function(c){return{n:c.n,i:c.i}})});}z.push(ROOF);return z}
+function items(){var out=[];zones().forEach(function(z,zi){z.c.forEach(function(c,ci){c.i.forEach(function(t,ii){out.push({id:z.id+'.'+ci+'.'+ii,t:t,z:z,c:c,zi:zi,ci:ci})})})});return out}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]})}
+function ro(){return S.role==='client'}
+function locked(){return ro()||S.confirmed}
+function stats(){var all=items(),ok=0,bad=0,na=0,miss=0,need=0;all.forEach(function(it){var a=S.ans[it.id];if(!a||!a.s){miss++;return}if(a.s==='ok')ok++;else if(a.s==='na')na++;else{bad++;if(!(a.c||'').trim())need++}});return{total:all.length,ok:ok,bad:bad,na:na,miss:miss,need:need,done:all.length-miss}}
+function complete(){var s=stats();return s.miss===0&&s.need===0}
+function slots(){var out=[];zones().forEach(function(z){var names=z.id.indexOf('fl')===0?['ภาพรวม'+z.n.replace('พื้นที่','')]:ZONE_PHOTOS[z.id];names.forEach(function(nm,k){out.push({id:'z.'+z.id+'.'+k,zone:z.n,label:nm,req:'zone'})})});
+ items().forEach(function(it){var a=S.ans[it.id];if(a&&a.s==='bad')out.push({id:'ev.'+it.id,zone:it.z.n,label:'หลักฐานรายการไม่ปกติ',sub:it.t,req:'ev'})});return out}
+function photoStats(){var s=slots(),n=0;s.forEach(function(x){if(S.photos[x.id])n++});return{total:s.length,done:n}}
+function ic(n){var p={lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',check:'<path d="M5 12l5 5 9-10"/>'};return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(p[n]||'')+'</svg>'}
+function toast(t){var e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},2600)}
+function sample(label){var h=(label.length*37)%360;return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="hsl('+h+',35%,78%)"/><text x="200" y="150" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#234">รูปตัวอย่าง</text><text x="200" y="182" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#345">'+label.replace(/[<&>]/g,'')+'</text></svg>')}
+
+function renderStepper(){
+  var defs=[['1','สร้างใบสำรวจ','ข้อมูลหัวเอกสาร',true],['2','เช็กลิสต์','ปกติ / ไม่ปกติ',S.created],['3','แนบรูป','หลังสำรวจเสร็จ',S.confirmed],['4','รายงาน','2 ฉบับ',S.confirmed]];
+  document.getElementById('stepper').innerHTML=defs.map(function(d,i){var n=i+1,cls=S.step===n?'cur':((n===1&&S.created)||(n===2&&S.confirmed)?'done':'');
+   return '<li><button type="button" class="'+cls+'" data-act="step" data-n="'+n+'"'+(d[3]?'':' disabled title="ทำขั้นก่อนหน้าให้เสร็จก่อน"')+'><span class="n">'+(d[3]?n:ic('lock'))+'</span><span class="t">'+d[1]+'<small>'+d[2]+'</small></span></button></li>'}).join('');
+  var rn={admin:'admin: จัดการได้ทุกอย่าง',employee:'employee: สร้าง แก้ไข ลบ (ลบต้องใส่เหตุผลและมีบันทึกถาวร)',client:'client: ดูอย่างเดียว ปุ่มแก้ไขทั้งหมดถูกปิด'}[S.role];
+  document.getElementById('roleNote').textContent='สิทธิ์ที่แสดงในเดโม: '+rn
+}
+function bannerRO(){return ro()?'<div class="banner warn">มุมมองลูกค้า: ดูอย่างเดียว ไม่สามารถสร้างหรือแก้ไขใบสำรวจได้</div>':''}
+function note(list){return '<details class="note"><summary>ข้อสังเกตของขั้นนี้ (สำหรับให้ความเห็น)</summary><ul>'+list.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul></details>'}
+
+function pickOpts(){var l=brFiltered();if(S.pick&&!l.some(function(b){return b.a===S.pick}))S.pick='';
+  return '<option value="">-- เลือกสาขาจากตารางกรอง ('+l.length+' สาขาที่ตรงกัน) --</option>'+l.map(function(b){return '<option value="'+b.a+'"'+(b.a===S.pick?' selected':'')+'>'+esc(b.a+' · '+b.n+' ('+b.p+')')+'</option>'}).join('')}
+function step1(){
+  var lockF=ro()||S.created,d=lockF?' disabled':'',provs=[];
+  BRANCH_LIST.forEach(function(b){if((!S.reg||b.r===S.reg)&&provs.indexOf(b.p)<0)provs.push(b.p)});
+  var cur=brById(S.br);
+  var info=cur?'<div class="banner" style="margin:12px 0 0"><span class="chip ok">'+ic('check')+' ยืนยันสาขาแล้ว</span> <b>AFID '+esc(cur.a)+'</b> '+esc(cur.n)+'<br><small style="color:var(--muted)">'+esc(cur.r)+' · จ.'+esc(cur.p)+' · '+esc(cur.d)+'</small>'+(lockF?'':'<div style="margin-top:8px"><button type="button" class="btn" data-act="chgbr">เปลี่ยนสาขา</button></div>')+'</div>':'';
+  return bannerRO()+'<div class="card"><h2>ขั้นที่ 1 สร้างใบสำรวจ</h2><p class="sub">เลือกและยืนยันสาขา กรอกข้อมูลผู้ประสานงาน แล้วบันทึก</p>'+
+  '<div class="f full" style="margin-bottom:14px"><label for="company">ชื่อบริษัท<span class="fixed">ค่าคงที่ของ ASM</span></label><input id="company" value="'+esc(COMPANY)+'" readonly></div>'+
+  '<div class="brcard"><div class="grid">'+
+   '<div class="f"><label for="reg">1. ระบุภูมิภาค</label><select id="reg"'+d+'><option value="">-- เลือกภาคทั้งหมด --</option>'+REGIONS.map(function(r){return '<option'+(r===S.reg?' selected':'')+'>'+r+'</option>'}).join('')+'</select></div>'+
+   '<div class="f"><label for="prov">2. ระบุจังหวัด</label><select id="prov"'+d+'><option value="">-- เลือกจังหวัดทั้งหมด --</option>'+provs.map(function(p){return '<option'+(p===S.prov?' selected':'')+'>'+p+'</option>'}).join('')+'</select></div>'+
+   '<div class="f full"><label for="q">3. ระบุชื่อสาขา หรือ AFID</label><div class="sr"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" value="'+esc(S.q)+'"'+d+' placeholder="พิมพ์ค้นหาได้ทั้ง AFID, ชื่อไทย..." autocomplete="off"></div></div>'+
+   '<div class="f full"><label for="pick">สาขาที่ตรงกับเงื่อนไขการค้นหา (เลือกจากรายการ)</label><select id="pick"'+d+'>'+pickOpts()+'</select></div></div>'+
+   '<button type="button" class="btn dark" data-act="fetchbr"'+(lockF?' disabled':'')+'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>ดึงข้อมูลและยืนยันสาขาปฏิบัติงาน</button>'+info+'</div>'+
+  '<div class="grid">'+
+   '<div class="f"><label for="date">วันที่สำรวจ<span class="fixed">วันที่ปัจจุบัน เลือกวันอื่นจากปฏิทินได้</span></label><input id="date" type="date" value="'+esc(S.date)+'"'+d+'></div>'+
+   '<div class="f"><label for="coord">ผู้ประสานงาน<span class="fixed">กรอกอิสระ</span></label><input id="coord" value="'+esc(S.coord)+'"'+d+' placeholder="ชื่อ-นามสกุล"></div>'+
+   '<div class="f"><label for="phone">เบอร์ติดต่อ<span class="fixed">กรอกอิสระ</span></label><input id="phone" inputmode="tel" value="'+esc(S.phone)+'"'+d+' placeholder="0xx-xxx-xxxx"></div>'+
+   '<div class="f"><label for="email">อีเมลติดต่อ<span class="fixed">กรอกอิสระ</span></label><input id="email" type="email" value="'+esc(S.email)+'"'+d+' placeholder="name@example.com"></div></div>'+
+  '<div class="actions">'+(S.created?'<button class="btn pri" data-act="step" data-n="2">ไปทำเช็กลิสต์</button>':'<button class="btn pri" data-act="create"'+(ro()?' disabled':'')+'>บันทึกใบสำรวจ</button>')+'</div>'+
+  note(['ข้อมูลสาขาดึงจากตารางสาขาเดิมแบบอ่านอย่างเดียว ไม่แก้ตารางเดิม (ในเดโมใช้สาขาสมมติ 14 แห่ง)','ต้องกดยืนยันสาขาก่อนจึงบันทึกใบได้','ไม่มีช่องกรอกเลขเอกสารและจำนวนชั้น: เลขเอกสารระบบออกให้ตอนบันทึก (ใช้ในหัวรายงานและชื่อไฟล์) และโซนชั้น 2–6 แสดงครบตามแบบฟอร์ม'])+'</div>'
+}
+
+function zoneHtml(z,zi){
+  var its=items().filter(function(x){return x.z.id===z.id}),done=its.filter(function(x){var a=S.ans[x.id];return a&&a.s}).length,open=!!S.open[z.id],lock=locked()?' disabled':'';
+  var h='<section class="zone"><button type="button" data-act="zone" data-z="'+z.id+'" aria-expanded="'+open+'"><b>'+(zi+1)+'. '+esc(z.n)+'</b><span class="cnt">'+(done===its.length?'<span class="chip ok">'+ic('check')+' ครบ</span> ':'')+done+'/'+its.length+'</span></button>';
+  if(open){h+='<div class="body">'+(locked()?'':'<div class="cat"><span style="font-size:13px;color:var(--muted)">ถ้าสาขานี้ไม่มีพื้นที่ส่วนนี้</span><button type="button" data-act="zna" data-z="'+z.id+'">ตั้งทั้งโซนเป็น ไม่มีอุปกรณ์</button></div>');z.c.forEach(function(c,ci){
+    h+='<div class="cat"><h3>'+esc(c.n)+'</h3>'+(locked()?'':'<button type="button" data-act="catok" data-z="'+z.id+'" data-c="'+ci+'">ตั้งเป็นปกติทั้งหมวด</button>')+'</div>';
+    c.i.forEach(function(t,ii){var id=z.id+'.'+ci+'.'+ii,a=S.ans[id]||{},miss=!a.s,needC=a.s==='bad'&&!(a.c||'').trim();
+      h+='<div class="it'+(miss&&S.showMiss?' miss':'')+'" id="it-'+id+'"><div class="tx">'+esc(t)+'</div><div class="seg" role="group" aria-label="ผลการตรวจ: '+esc(t)+'">'+
+       [['ok','ปกติ'],['bad','ไม่ปกติ'],['na','ไม่มีอุปกรณ์']].map(function(b){return '<button type="button" class="'+b[0]+(a.s===b[0]?' on':'')+'" aria-pressed="'+(a.s===b[0])+'" data-act="set" data-id="'+id+'" data-v="'+b[0]+'"'+lock+'>'+b[1]+'</button>'}).join('')+'</div>';
+      if(a.s==='bad')h+='<div class="cm'+(needC?' need':'')+'"><input data-cm="'+id+'" value="'+esc(a.c||'')+'" placeholder="Comment: ระบุอาการชำรุดหรือสิ่งที่พบ (บังคับ)" aria-label="Comment"'+lock+'>'+(needC?'<div class="hint">ต้องใส่ Comment เมื่อเลือกไม่ปกติ</div>':'')+'</div>';
+      if(a.s==='na')h+='<div class="cm"><input value="ไม่มี" readonly aria-label="Comment"></div>';
+      h+='</div>'});
+  });h+='</div>'}
+  return h+'</section>'
+}
+function step2(){
+  var s=stats(),pct=Math.round(s.done/s.total*100);
+  var html=bannerRO()+(S.confirmed?'<div class="banner">ยืนยันผลสำรวจแล้ว: เริ่มแนบรูปได้ (ขั้นที่ 3) การแก้ไขผลหลังยืนยันทำได้เฉพาะผู้มีสิทธิ์ พร้อมบันทึกประวัติและหมายเหตุ (ยังไม่แสดงในเดโม)</div>':'')+
+  '<div class="card" style="margin-bottom:12px"><h2>ขั้นที่ 2 เช็กลิสต์ '+esc(S.docNo)+'</h2><p class="sub">'+esc(brLabel())+' · ต้องตอบทุกรายการก่อนยืนยัน</p>'+
+  '<div class="actions" style="margin-top:0">'+(locked()?'':'<button class="btn" data-act="fillok">เติมคำตอบตัวอย่าง (เดโม)</button>')+'<button class="btn" data-act="openall">เปิดทั้งหมด</button><button class="btn" data-act="closeall">ปิดทั้งหมด</button>'+(s.miss&&!locked()?'<button class="btn" data-act="nextmiss">ไปรายการที่ยังไม่ตอบ</button>':'')+'</div>'+
+  note(['ทุกรายการเลือกได้ 3 แบบ: ปกติ, ไม่ปกติ, ไม่มีอุปกรณ์ ถ้า "ไม่มีอุปกรณ์" ระบบพิมพ์ "ไม่มี" ในช่อง Comment ของรายงานให้เอง ตามที่แบบฟอร์มกำหนด','ถ้า "ไม่ปกติ" บังคับใส่ Comment','ปุ่ม "ตั้งเป็นปกติทั้งหมวด" ช่วยประหยัดเวลา แล้วค่อยเปลี่ยนเฉพาะรายการที่ผิด','รายการในเดโมคือตัวอย่างบางส่วนจากแบบฟอร์ม ระบบจริงโหลดครบตามฟอร์มจริง'])+'</div>';
+  zones().forEach(function(z,zi){html+=zoneHtml(z,zi)});
+  html+='<div class="bar"><div class="in"><div class="sum" id="sum"></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="miss-txt" id="missTxt"></span>'+(S.confirmed?'<button class="btn pri" data-act="step" data-n="3">ไปแนบรูป</button>':'<button class="btn pri" id="confirmBtn" data-act="confirm"'+(ro()?' disabled':'')+'>ยืนยันผลสำรวจ</button>')+'</div></div></div>';
+  return html
+}
+function updateBar(){
+  var s=stats(),sum=document.getElementById('sum'),mt=document.getElementById('missTxt'),cb=document.getElementById('confirmBtn');if(!sum)return;
+  sum.innerHTML='<span><b>'+s.done+'/'+s.total+'</b> ตอบแล้ว</span><span class="track" aria-hidden="true"><i style="width:'+Math.round(s.done/s.total*100)+'%"></i></span><span class="chip ok">ปกติ '+s.ok+'</span><span class="chip bad">ไม่ปกติ '+s.bad+'</span><span class="chip na">ไม่มี '+s.na+'</span>';
+  var msg=[];if(s.miss)msg.push('ยังไม่ตอบ '+s.miss+' รายการ');if(s.need)msg.push('ขาด Comment '+s.need+' รายการ');if(mt)mt.textContent=msg.join(' · ');
+  if(cb)cb.disabled=ro()||!complete()
+}
+
+function step3(){
+  var ps=photoStats(),lock=ro()?' disabled':'',html=bannerRO()+'<div class="card"><h2>ขั้นที่ 3 แนบรูปภาพ</h2><p class="sub">แนบได้หลังยืนยันผลสำรวจเท่านั้น · แนบแล้ว <b>'+ps.done+'/'+ps.total+'</b> ช่อง</p>'+
+   '<div class="actions" style="margin-top:0">'+(ro()?'':'<button class="btn" data-act="fillphotos">ใส่รูปตัวอย่างทั้งหมด (เดโม)</button>')+'<button class="btn pri" data-act="step" data-n="4">ดูรายงาน</button></div>'+
+   note(['ช่องรูปตามโซนเป็นแพทเทิร์นตัวอย่าง ขอให้คุณกำหนดแพทเทิร์นจริง (เช่น ต้องมีรูปอะไรบ้างในแต่ละโซน กี่รูป)','รายการที่เลือก "ไม่ปกติ" จะมีช่อง "หลักฐาน" เพิ่มให้อัตโนมัติ','รูปจะย่อขนาดก่อนอัปโหลด และอัปโหลดต่อได้ถ้าสัญญาณหลุด (ตามที่วางแผนไว้ในงานซ่อม)'])+'</div>';
+  var by={};slots().forEach(function(x){(by[x.zone]=by[x.zone]||[]).push(x)});
+  Object.keys(by).forEach(function(zn){html+='<div class="zt">'+esc(zn)+'</div><div class="slotgrid">'+by[zn].map(function(x){var p=S.photos[x.id];
+    return '<div class="slot"><div class="ph">'+(p?'<img src="'+p.url+'" alt="'+esc(x.label)+'">':'ยังไม่มีรูป')+'</div><div class="nm">'+esc(x.label)+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</div>'+
+     '<input type="file" accept="image/*" id="file-'+esc(x.id)+'" data-slot="'+esc(x.id)+'" hidden'+lock+'><label class="btn" for="file-'+esc(x.id)+'" style="'+(ro()?'opacity:.5;pointer-events:none':'')+'">'+(p?'เปลี่ยนรูป':'เลือกรูป')+'</label></div>'}).join('')+'</div>'});
+  return html
+}
+
+function rh(title){var b=brById(S.br)||{};return '<div class="rh"><div class="l"><div class="lg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 20h18z"/></svg></div><div><b>AIR SOLUTION MANAGEMENT</b><small>HVAC PLATFORM</small></div></div><div class="c">'+title+'</div><div class="r">เลขที่เอกสาร<b>'+esc(S.docNo)+'</b></div></div>'+
+ '<div class="info"><div style="grid-column:1/-1"><span>บริษัท: </span>'+esc(COMPANY)+'</div><div><span>สาขา: </span>'+esc(b.n||'')+'</div><div><span>AFID: </span>'+esc(b.a||'')+'</div><div><span>ภูมิภาค/จังหวัด: </span>'+esc((b.r||'')+' / '+(b.p||''))+'</div><div><span>วันที่สำรวจ: </span>'+fd(S.date)+'</div><div><span>ผู้ประสานงาน: </span>'+esc(S.coord||'-')+'</div><div><span>เบอร์ติดต่อ: </span>'+esc(S.phone||'-')+'</div><div style="grid-column:1/-1"><span>อีเมลติดต่อ: </span>'+esc(S.email||'-')+'</div></div>'}
+function report1(){
+  var s=stats(),h='<div class="sheet">'+rh('รายงานผลการสำรวจพื้นที่ (Survey service)');
+  zones().forEach(function(z,zi){h+='<div class="zh">'+(zi+1)+'. '+esc(z.n)+'</div><table><thead><tr><th>รายการตรวจ</th><th class="c">ปกติ</th><th class="c">ไม่ปกติ</th><th>Comment</th></tr></thead><tbody>';
+   z.c.forEach(function(c,ci){h+='<tr class="cg"><td colspan="4">'+esc(c.n)+'</td></tr>';c.i.forEach(function(t,ii){var a=S.ans[z.id+'.'+ci+'.'+ii]||{};
+    h+='<tr><td>* '+esc(t)+'</td><td class="c">'+(a.s==='ok'?'✓':'')+'</td><td class="c">'+(a.s==='bad'?'✓':'')+'</td><td>'+(a.s==='na'?'ไม่มี':esc(a.c||''))+'</td></tr>'})});h+='</tbody></table>'});
+  return h+'<p class="sm">สรุป: ปกติ '+s.ok+' · ไม่ปกติ '+s.bad+' · ไม่มีอุปกรณ์ '+s.na+' รายการ (รวม '+s.total+')</p></div>'
+}
+function report2(){
+  var h='<div class="sheet">'+rh('รายงานภาพถ่ายประกอบการสำรวจ'),by={},ps=photoStats();slots().forEach(function(x){(by[x.zone]=by[x.zone]||[]).push(x)});
+  if(ps.done<ps.total)h='<div class="banner warn">ยังแนบรูปไม่ครบ '+ps.done+'/'+ps.total+' ช่อง ช่องที่ว่างจะแสดงเป็นกรอบเทา</div>'+h;
+  Object.keys(by).forEach(function(zn){h+='<div class="zh">'+esc(zn)+'</div><div class="pg">'+by[zn].map(function(x){var p=S.photos[x.id];return '<figure>'+(p?'<img src="'+p.url+'" alt="'+esc(x.label)+'">':'<div class="empty">ยังไม่มีรูป</div>')+'<figcaption>'+esc(x.label)+(x.sub?' : '+esc(x.sub):'')+'</figcaption></figure>'}).join('')+'</div>'});
+  return h+'</div>'
+}
+function step4(){
+  return '<div class="card" style="margin-bottom:12px"><h2>ขั้นที่ 4 รายงาน 2 ฉบับ</h2><p class="sub">หัวเอกสารใช้รูปแบบเดียวกับรายงานซ่อมบำรุง (โลโก้ซ้าย ชื่อรายงานกลาง เลขเอกสารขวา) ในเดโมใช้โครงที่ใกล้เคียง</p>'+
+   '<div class="tabs" role="tablist"><button role="tab" class="'+(S.rep===1?'on':'')+'" aria-selected="'+(S.rep===1)+'" data-act="rep" data-n="1">รายงานที่ 1 ผลการสำรวจ</button><button role="tab" class="'+(S.rep===2?'on':'')+'" aria-selected="'+(S.rep===2)+'" data-act="rep" data-n="2">รายงานที่ 2 ภาพถ่าย</button></div>'+
+   '<div class="actions" style="margin:0"><button class="btn pri" data-act="dl">ดาวน์โหลด PDF</button><button class="btn" data-act="dl">ส่งออก Excel (ตามแบบฟอร์มเดิม)</button></div>'+
+   note(['ผล "ไม่มีอุปกรณ์" แสดงเป็นคำว่า "ไม่มี" ในช่อง Comment ตามแบบฟอร์มลูกค้า','เลข SV-... และ Drive: โฟลเดอร์ "Survey" แยกปี/เดือน เป็นข้อเสนอ','ถ้าแก้ผลหลังออกรายงาน จะออกฉบับ REV.01, REV.02 เหมือนงานซ่อม'])+'</div>'+
+   '<div class="scroll">'+(S.rep===1?report1():report2())+'</div>'
+}
+
+function render(keepY){
+  var y=window.scrollY;renderStepper();var a=document.getElementById('app');
+  a.innerHTML=[null,step1,step2,step3,step4][S.step]();
+  if(S.step===2)updateBar();
+  if(keepY)window.scrollTo(0,y)
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-act]');if(!t)return;var act=t.dataset.act;
+  if(act==='step'){S.step=+t.dataset.n;window.scrollTo(0,0);render()}
+  else if(act==='create'){if(!brById(S.br)){toast('ต้องยืนยันสาขาก่อนบันทึก');return}S.created=true;var d=new Date();S.docNo='SV-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-001';toast('บันทึกแล้ว ออกเลข '+S.docNo);S.step=2;window.scrollTo(0,0);render()}
+  else if(act==='zone'){S.open[t.dataset.z]=!S.open[t.dataset.z];render(true)}
+  else if(act==='zna'){items().forEach(function(it){if(it.z.id===t.dataset.z)S.ans[it.id]={s:'na',c:''}});render(true)}
+  else if(act==='fetchbr'){var bb=brById(S.pick);if(!bb){toast('เลือกสาขาจากรายการก่อน');return}S.br=bb.a;toast('ยืนยันสาขา '+bb.a+' แล้ว');render(true)}
+  else if(act==='chgbr'){S.br='';render(true)}
+  else if(act==='openall'){zones().forEach(function(z){S.open[z.id]=true});render(true)}
+  else if(act==='closeall'){S.open={};render(true)}
+  else if(act==='set'){var id=t.dataset.id,v=t.dataset.v,cur=S.ans[id]||{};S.ans[id]={s:v,c:v==='bad'?(cur.c||''):''};render(true);if(v==='bad'){var i=document.querySelector('[data-cm="'+id+'"]');if(i)i.focus({preventScroll:true})}}
+  else if(act==='catok'){var z=zones().filter(function(q){return q.id===t.dataset.z})[0],ci=+t.dataset.c;z.c[ci].i.forEach(function(_,ii){var id2=z.id+'.'+ci+'.'+ii;if(!S.ans[id2]||!S.ans[id2].s)S.ans[id2]={s:'ok',c:''}});render(true)}
+  else if(act==='fillok'){items().forEach(function(it,k){if(!S.ans[it.id]||!S.ans[it.id].s){S.ans[it.id]=k%23===5?{s:'bad',c:'พบความเสียหายตามจุดที่ระบุ (ตัวอย่าง)'}:(k%17===3?{s:'na',c:''}:{s:'ok',c:''})}});toast('เติมคำตอบตัวอย่างแล้ว แก้ไขรายการใดก็ได้');render(true)}
+  else if(act==='nextmiss'){S.showMiss=true;var m=items().filter(function(it){var a=S.ans[it.id];return !a||!a.s})[0];if(m){S.open[m.z.id]=true;render(true);var el=document.getElementById('it-'+m.id);if(el)el.scrollIntoView({block:'center'})}}
+  else if(act==='confirm'){if(!complete()){S.showMiss=true;render(true);return}S.confirmed=true;toast('ยืนยันผลสำรวจแล้ว เริ่มแนบรูปได้');S.step=3;window.scrollTo(0,0);render()}
+  else if(act==='fillphotos'){slots().forEach(function(x){if(!S.photos[x.id])S.photos[x.id]={url:sample(x.label)}});render(true)}
+  else if(act==='rep'){S.rep=+t.dataset.n;render(true)}
+  else if(act==='dl'){toast('เดโม: ในระบบจริงจะได้ไฟล์ตามที่เลือก')}
+});
+document.addEventListener('input',function(e){var t=e.target;
+  if(t.dataset&&t.dataset.cm){var id=t.dataset.cm;S.ans[id]=S.ans[id]||{s:'bad',c:''};S.ans[id].c=t.value;var box=t.closest('.cm'),need=!t.value.trim();if(box){box.classList.toggle('need',need);var hn=box.querySelector('.hint');if(!need&&hn)hn.remove()}updateBar();return}
+  if(t.id==='q'){S.q=t.value;var pk=document.getElementById('pick');if(pk)pk.innerHTML=pickOpts()}
+  else if(t.id==='coord')S.coord=t.value;else if(t.id==='phone')S.phone=t.value;else if(t.id==='email')S.email=t.value;else if(t.id==='date')S.date=t.value});
+document.addEventListener('change',function(e){var t=e.target;
+  if(t.id==='reg'){S.reg=t.value;S.prov='';S.pick='';render(true)}
+  else if(t.id==='prov'){S.prov=t.value;S.pick='';render(true)}
+  else if(t.id==='pick'){S.pick=t.value}
+  else if(t.id==='role'){S.role=t.value;render(true)}
+  else if(t.dataset&&t.dataset.slot&&t.files&&t.files[0]){var f=t.files[0];if(!/^image\//.test(f.type)){toast('เลือกไฟล์รูปภาพเท่านั้น');return}S.photos[t.dataset.slot]={url:URL.createObjectURL(f)};render(true)}});
+
+var hot=window.claude&&window.claude.hot;
+function boot(d){if(d&&d.S){var keep=d.S;Object.keys(keep).forEach(function(k){S[k]=keep[k]});S.photos={};document.getElementById('role').value=S.role}if(!brById(S.br)){S.br='';S.created=false;S.confirmed=false;S.step=1}render()}
+if(hot&&hot.snapshot)hot.snapshot(function(){var c={};Object.keys(S).forEach(function(k){if(k!=='photos')c[k]=S[k]});return{S:c}});
+if(hot&&hot.ready)hot.ready(boot);else boot(null);
+})();
+</script>
+</body>
+</html>
